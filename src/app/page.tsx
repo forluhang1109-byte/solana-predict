@@ -26,8 +26,17 @@ export default function Home() {
       const client = getReadOnlyClient(connection);
       // 443 = current Market account size; skips old-layout accounts.
       const all = await client.fetchAllMarkets(443);
+      // One bad market must not kill the whole list: some legacy markets
+      // on the program carry u64 marketIds above 2^53, and toMarketView
+      // calls .toNumber() on them. Skip what doesn't parse.
       const views = all
-        .map(({ publicKey, account }) => toMarketView(publicKey, account))
+        .flatMap(({ publicKey, account }) => {
+          try {
+            return [toMarketView(publicKey, account)];
+          } catch {
+            return [];
+          }
+        })
         .sort((a, b) => a.endTs - b.endTs);
       setMarkets(views);
       setErr("");
